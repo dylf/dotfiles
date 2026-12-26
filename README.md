@@ -95,7 +95,11 @@ drift; copy changes between them by hand when you want them to match.
 |---|---|
 | `opencode.json##h.workstation-win` | WSL workstation |
 | `opencode.json##c.personal,os.Darwin` | personal Mac |
-| `opencode.work.json` (encrypted, see below) | work Mac |
+| `opencode.json##c.work` (encrypted, see below) | work Mac |
+
+Yadm also treats files listed in `~/.config/yadm/encrypt` as alternates once they are
+decrypted, which is how the work config gets linked. (Do not link by hand: yadm removes
+symlinks at alternate paths that it did not create.)
 
 A new machine kind gets its own file: copy the closest one to
 `opencode.json##<selector>`. Selector precedence is hostname (`h.`), then class
@@ -127,7 +131,7 @@ in this repo works without gpg, and on other machines the encrypted archive is j
 file that is never unpacked.
 
 Employer-specific config is committed **encrypted** because this repo is public.
-`~/.config/yadm/encrypt` lists the files (currently `opencode/opencode.work.json`,
+`~/.config/yadm/encrypt` lists the files (currently `opencode/opencode.json##c.work`,
 the work Mac's whole OpenCode config, and `opencode/AGENTS.work.md`, which it loads via
 `instructions`); they are packed
 into `.local/share/yadm/archive` with gpg using a key, not a passphrase, so
@@ -161,8 +165,7 @@ Public keys are safe to publish; committing it lets any machine encrypt.
   bw get notes "dotfiles yadm gpg key" \
     | sed -n '/BEGIN PGP PRIVATE KEY BLOCK/,/END PGP PRIVATE KEY BLOCK/p' | gpg --import
   # the key passphrase is the password of the same Bitwarden item
-  yadm decrypt                               # unpack private files
-  ~/.config/yadm/git-hooks/after-update      # links opencode.work.json as opencode.json
+  yadm decrypt          # unpack private files; yadm alt then links opencode.json automatically
   ```
 
 On macOS, `brew install gnupg pinentry-mac` and set
