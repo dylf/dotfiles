@@ -65,3 +65,5 @@ then
 fi
 
 [ -x "$(command -v btop)" ] && alias htop=btop
+
+alias gdvim='nvim --listen /tmp/godot.pipe'

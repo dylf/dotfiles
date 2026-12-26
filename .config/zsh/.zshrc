@@ -71,7 +71,11 @@ for f in ${ZDOTDIR}/includes/*(.) ; do
 done
 
 # pnpm
-export PNPM_HOME="/home/dylf/.local/share/pnpm"
+if [[ $OSTYPE == darwin* ]]; then
+  export PNPM_HOME="$HOME/Library/pnpm"
+else
+  export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
+fi
 export PATH="$PNPM_HOME:$PATH"
 # pnpm end%
 
@@ -87,7 +91,7 @@ PROMPT2=$'%{\e[90m%}∙%{\e[0m%} '
 [[ ! -r $HOME/.opam/opam-init/init.zsh ]] || source $HOME/.opam/opam-init/init.zsh  > /dev/null 2> /dev/null
 
 [ -f ~/.nx-completion/nx-completion.plugin.zsh ] && source ~/.nx-completion/nx-completion.plugin.zsh
-export AWS_PROFILE=personal
+# AWS_PROFILE is machine-specific: set it in includes/secrets.zsh (not tracked)
 
 # homebrew
 [ -f /home/linuxbrew/.linuxbrew/bin/brew ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
@@ -121,7 +125,12 @@ if command -v fnm >/dev/null 2>&1; then
       dir="${dir:h}"
     done
 
-    if [[ -f .node-version || -f .nvmrc || -f package.json ]]; then
+    # fnm only reads package.json (engines.node) in newer versions (--resolve-engines);
+    # older ones fail with "Can't find version in dotfiles".
+    if [[ -f .node-version || -f .nvmrc ]] || {
+      [[ -f package.json ]] && grep -qs '"engines"' package.json \
+        && fnm use --help 2>&1 | grep -q resolve-engines
+    }; then
       fnm use --silent-if-unchanged
     fi
   }

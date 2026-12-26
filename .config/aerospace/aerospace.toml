@@ -15,7 +15,7 @@ after-login-command = []
 after-startup-command = []
 
 exec-on-workspace-change = [
-  '/Users/fontaid/.config/aerospace/on-workspace-change.sh',
+  '/bin/bash', '-c', '"$HOME/.config/aerospace/on-workspace-change.sh"',
 ]
 
 # Start AeroSpace at login
@@ -227,7 +227,7 @@ if.app-id = 'com.openai.chat'
 run = 'move-node-to-workspace 8'
 [[on-window-detected]]
 if.app-id = 'com.openai.codex'
-run = 'exec-and-forget /Users/fontaid/.config/aerospace/route-codex-window.sh'
+run = 'exec-and-forget "$HOME/.config/aerospace/route-codex-window.sh"'
 [[on-window-detected]]
 if.app-id = 'ai.opencode.desktop'
 run = 'move-node-to-workspace 8'

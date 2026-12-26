@@ -1,11 +1,62 @@
 rebuild-neovim() {
-  pushd ~/projects/oss/neovim
+  # usage: rebuild-neovim [-s|--select] [-n|--dry-run] [ref]
+  #   (no args)   build the latest stable vX.Y.Z tag
+  #   -s          pick a version interactively (fzf, falls back to `select`)
+  #   -n          show what would be built, then stop
+  #   ref         build that tag/branch, e.g. v0.12.7 or nightly
+  local src=~/projects/oss/neovim
+  local select_ref=0 dry_run=0 ref="" arg
+  for arg in "$@"; do
+    case $arg in
+      -s|--select) select_ref=1 ;;
+      -n|--dry-run) dry_run=1 ;;
+      -*) echo "rebuild-neovim: unknown option $arg" >&2; return 2 ;;
+      *) ref=$arg ;;
+    esac
+  done
+
+  pushd "$src" > /dev/null || return 1
+  git fetch --tags --force origin || { popd > /dev/null; return 1 }
+
+  local -a stable
+  stable=(${(f)"$(git tag -l | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V -r)"})
+  local latest=$stable[1]
+  local installed=$(nvim --version 2>/dev/null | sed -n '1s/^NVIM //p')
+
+  if [[ -z $ref ]]; then
+    if (( select_ref )); then
+      local -a choices=(nightly ${stable[1,15]})
+      if (( $+commands[fzf] )); then
+        ref=$(print -l $choices | fzf --height=40% --reverse \
+          --header="installed: ${installed:-none}  latest stable: $latest" \
+          --prompt="neovim version> ")
+      else
+        select ref in $choices; do break; done
+      fi
+      [[ -n $ref ]] || { popd > /dev/null; return 1 }
+    else
+      ref=$latest
+    fi
+  fi
+
+  echo "installed: ${installed:-none} | latest stable: $latest | building: $ref"
+  if (( dry_run )); then
+    echo "(dry run) nothing built"
+    popd > /dev/null
+    return 0
+  fi
+
+  if [[ $ref == $installed ]]; then
+    read -q "?$ref is already installed. Rebuild anyway? [y/N] " || { echo; popd > /dev/null; return 0 }
+    echo
+  fi
+
+  git checkout "$ref" || { popd > /dev/null; return 1 }
   make distclean
-  git pull
-  make CMAKE_BUILD_TYPE=RelWithDebInfo
-  pushd build
-  cpack -G DEB
-  sudo dpkg -i nvim-linux64.deb
+  make CMAKE_BUILD_TYPE=RelWithDebInfo || { popd > /dev/null; return 1 }
+  pushd build > /dev/null
+  cpack -G DEB || { popd > /dev/null; popd > /dev/null; return 1 }
+  sudo dpkg -i nvim-linux*.deb
   popd > /dev/null
   popd > /dev/null
 }
