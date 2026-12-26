@@ -1,0 +1,8 @@
+# App launchers (moved from AeroSpace exec-and-forget bindings)
+# Reload after editing: skhd --restart-service
+alt - t : open -n /Applications/Ghostty.app
+alt - b : open -n "/Applications/Google Chrome.app"
+alt - c : open -n "/Applications/Visual Studio Code.app"
+
+# Native macOS fullscreen (full width, ignores Spaceman's single_window_max_width)
+alt - f : skhd -k "ctrl + cmd - f"
