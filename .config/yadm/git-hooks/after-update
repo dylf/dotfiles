@@ -8,8 +8,16 @@ command -v yadm >/dev/null && yadm alt >/dev/null 2>&1 || true
 
 # Work machines: the decrypted private config is the opencode config.
 oc="$home/.config/opencode"
-if [[ $(yadm config local.class 2>/dev/null) == work && -f $oc/opencode.work.json ]]; then
-    ln -sf opencode.work.json "$oc/opencode.json"
+class=$(yadm config local.class 2>/dev/null || true)
+if [[ -f $oc/opencode.work.json ]]; then
+    if [[ $class == work ]]; then
+        ln -sf opencode.work.json "$oc/opencode.json"
+        echo "after-update: linked $oc/opencode.json -> opencode.work.json" >&2
+    else
+        echo "after-update: opencode.work.json exists but local.class is '${class:-unset}', not 'work'; not linking" >&2
+    fi
+elif [[ $class == work ]]; then
+    echo "after-update: class is work but $oc/opencode.work.json is missing; run 'yadm decrypt'" >&2
 fi
 [[ ! -f $home/.config/herdr/restore-plugins.sh ]] || bash "$home/.config/herdr/restore-plugins.sh" || true
 
