@@ -147,8 +147,10 @@ Public keys are safe to publish; committing it lets any machine encrypt.
 - **A machine that must read them** (a new or reinstalled work Mac): also needs the
   secret key from Bitwarden:
   ```
-  bw get notes "dotfiles yadm gpg key" > /tmp/k.asc   # keep only the key block, or paste it
-  gpg --import /tmp/k.asc && rm /tmp/k.asc
+  bw login && export BW_SESSION="$(bw unlock --raw)"
+  bw get notes "dotfiles yadm gpg key" \
+    | sed -n '/BEGIN PGP PRIVATE KEY BLOCK/,/END PGP PRIVATE KEY BLOCK/p' | gpg --import
+  # the key passphrase is the password of the same Bitwarden item
   yadm decrypt                               # unpack private files
   ~/.config/yadm/git-hooks/after-update      # links opencode.work.json as opencode.json
   ```
