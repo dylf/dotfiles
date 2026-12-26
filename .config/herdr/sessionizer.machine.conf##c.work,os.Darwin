@@ -1,0 +1,4 @@
+HS_SEARCH_PATHS+=(
+    "$HOME/projects/work/hasbro"
+    "$HOME/OneDrive - Hasbro Inc/Notebook"
+)
