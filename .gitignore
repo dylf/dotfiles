@@ -4,6 +4,10 @@
 .ignore
 .opencode
 opencode.json
+.opencode*.png
 .lazygit.yml
 .envrc
+.claude
 #AGENTS.md
+
+**/.claude/settings.local.json

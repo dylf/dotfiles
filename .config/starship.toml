@@ -1,9 +1,10 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
-right_format = """$aws$gcloud$direnv"""
+# No right_format: direnv renders in the main prompt via the default $all (aws/gcloud disabled).
+# Keeping RPROMPT empty saves one starship process per prompt (see .zshrc).
 
 [aws]
-disabled=false
+disabled=true
 format = '[$symbol $profile]($style)'
 style = 'dimmed yellow'
 symbol="\ue7ad"
@@ -39,7 +40,7 @@ disabled = false
 style = "bold black"
 
 [gcloud]
-disabled=false
+disabled=true
 symbol=" 󱇶 "
 format= '[$symbol]($style)'
 detect_env_vars = [ 'GCLOUD_PROJECT' ]
