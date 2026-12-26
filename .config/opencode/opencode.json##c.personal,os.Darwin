@@ -9,6 +9,7 @@
   ],
   "permission": {
     "external_directory": {
+      "*": "ask",
       "~/projects/work/**": "allow"
     }
   },
@@ -28,7 +29,7 @@
         "Authorization": "Bearer {env:GITHUB_MCP_TOKEN}"
       },
       "url": "https://api.githubcopilot.com/mcp/",
-      "enabled": true
+      "enabled": false
     },
     "playwriter": {
       "type": "local",
@@ -49,7 +50,8 @@
     },
     "homeassistant": {
       "type": "remote",
-      "url": "{env:HA_MCP_URL}"
+      "url": "{env:HA_MCP_URL}",
+      "enabled": false
     },
     "XcodeBuildMCP": {
       "type": "local",
@@ -57,7 +59,21 @@
         "xcodebuildmcp",
         "mcp"
       ],
-      "enabled": true
+      "enabled": false
+    },
+    "servers": {
+      "browse": {
+        "type": "local",
+        "command": [
+          "/Users/dylf/.local/bin/browse",
+          "mcp"
+        ],
+        "cwd": "/Users/dylf",
+        "pool": true,
+        "environment": {
+          "OPENCODE_BROWSER_RUNTIME": "auto-update"
+        }
+      }
     }
   },
   "instructions": [
