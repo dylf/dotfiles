@@ -1,0 +1,6 @@
+services:
+  "hasbro-github": "github:github.com"
+keybinding:
+  commits:
+    moveDownCommit: "<alt+j>"
+    moveUpCommit: "<alt+k>"
