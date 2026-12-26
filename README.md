@@ -175,6 +175,23 @@ so the passphrase prompt is a GUI dialog and gets cached.
 Do not run `yadm decrypt` if you have unencrypted local edits to those files;
 it overwrites them. Edit, commit (which re-encrypts), then decrypt elsewhere.
 
+## Tiling window manager on Windows (workstation-win)
+
+GlazeWM plus the Zebar bar, configured to match AeroSpace on the Macs
+(`~/.config/glazewm/config.yaml`). It does not start on boot; from WSL:
+
+```
+tile on       # copy the config to Windows, start GlazeWM and Zebar
+tile off      # exit cleanly; windows go back to stock Windows
+tile reload   # re-copy the config and reload it
+tile pause    # toggle all WM keybindings (also alt+shift+p)
+```
+
+Edit the file in this repo, not the copy under `%USERPROFILE%\.glzr`. The first
+`tile on` keeps the previous Windows config as `config.yaml.orig` next to it.
+Always leave with `tile off` or alt+shift+e: killing GlazeWM can leave windows
+on other workspaces hidden.
+
 ## Useful things I may do
 
 Sometimes you just need your `.vimrc` on the machine you're on.

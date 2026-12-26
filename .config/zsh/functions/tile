@@ -1,0 +1,44 @@
+# Turn the GlazeWM tiling window manager and its Zebar bar on or off on the Windows host.
+# The config lives in ~/.config/glazewm/config.yaml and is copied to Windows on `on`/`reload`.
+tile() {
+  local glaze='/mnt/c/Program Files/glzr.io/GlazeWM'
+  if [[ ! -x "$glaze/glazewm.exe" ]]; then
+    echo "tile: GlazeWM not found (winget install glzr-io.glazewm)" >&2
+    return 1
+  fi
+
+  local winhome dest
+  winhome=$(cd /mnt/c && wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")
+  dest=$winhome/.glzr/glazewm/config.yaml
+
+  _tile_running() { (cd /mnt/c && tasklist.exe /FI 'IMAGENAME eq glazewm.exe' /NH 2>/dev/null) | grep -qi glazewm; }
+  _tile_sync() {
+    [[ -e $dest.orig || ! -e $dest ]] || cp "$dest" "$dest.orig"
+    mkdir -p "${dest:h}" && cp ~/.config/glazewm/config.yaml "$dest"
+  }
+
+  case ${1:-toggle} in
+    toggle) if _tile_running; then tile off; else tile on; fi ;;
+    on)
+      if _tile_running; then echo "tile: already running"; return 0; fi
+      _tile_sync || return 1
+      (cd /mnt/c && powershell.exe -NoProfile -Command \
+        "Start-Process -FilePath 'C:\\Program Files\\glzr.io\\GlazeWM\\glazewm.exe' -ArgumentList 'start'") >/dev/null 2>&1
+      sleep 2
+      _tile_running && echo "tile: on (alt+shift+e or 'tile off' to leave)" || echo "tile: failed to start" >&2
+      ;;
+    off)
+      if ! _tile_running; then echo "tile: not running"; return 0; fi
+      (cd /mnt/c && "$glaze/cli/glazewm.exe" command wm-exit) >/dev/null 2>&1
+      sleep 2
+      _tile_running && echo "tile: still running; try again, or press alt+shift+e" >&2 || echo "tile: off"
+      ;;
+    reload)
+      _tile_sync || return 1
+      _tile_running && (cd /mnt/c && "$glaze/cli/glazewm.exe" command wm-reload-config) && echo "tile: reloaded"
+      ;;
+    pause) (cd /mnt/c && "$glaze/cli/glazewm.exe" command wm-toggle-pause) ;;
+    status) _tile_running && echo "tile: on" || echo "tile: off" ;;
+    *) echo "usage: tile [on|off|toggle|reload|pause|status]" >&2; return 2 ;;
+  esac
+}

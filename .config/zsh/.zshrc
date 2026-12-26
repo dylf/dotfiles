@@ -63,7 +63,7 @@ bindkey -v
 
 ## Lazy load custom functions
 fpath=($ZDOTDIR/functions "${fpath[@]}")
-autoload -Uz b reboot-to-windows rebuild-neovim drips brewdump
+autoload -Uz b reboot-to-windows rebuild-neovim drips brewdump tile
 
 ## Include config from includes dir
 for f in ${ZDOTDIR}/includes/*(.) ; do
