@@ -66,6 +66,16 @@ After cloning, every machine needs these. Only the first two are always required
 `yadm bootstrap` installs tooling and also sets the hooks path, but it is heavy;
 step 1 on its own is enough for a quick setup. `jq` is needed by the herdr plugin restore.
 
+### Homebrew
+
+`~/.Brewfile` is a yadm alternate, so each machine kind has its own package list
+(`.Brewfile##c.work,os.Darwin`, `.Brewfile##c.personal,os.Darwin`,
+`.Brewfile##h.workstation-win`). `yadm bootstrap` runs `brew bundle --global` against it.
+They are allowed to drift.
+
+After installing or removing things, run `brewdump` to rewrite this machine's file from what
+is actually installed (formulae, casks and taps only), then review with `yadm diff`.
+
 ## Machines and classes
 
 Where machines differ, each kind gets its own file, picked by yadm's `##` alternates.

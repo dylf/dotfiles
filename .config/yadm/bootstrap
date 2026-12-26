@@ -1,6 +1,9 @@
 # Git hooks live in the repo so lazygit and `yadm` behave the same.
 yadm gitconfig core.hooksPath '~/.config/yadm/git-hooks'
 
+# Link per-machine alternates (e.g. ~/.Brewfile) before anything below needs them.
+yadm alt
+
 # Public half of the dotfiles key lets this machine encrypt private files.
 if [ -f "$HOME/.config/yadm/dotfiles-public.asc" ] && command -v gpg >/dev/null 2>&1; then
   gpg --import "$HOME/.config/yadm/dotfiles-public.asc" 2>/dev/null || true
@@ -16,11 +19,6 @@ if [ "$system_type" = "Darwin" ]; then
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   fi
 
-  if [ -f "$HOME/.Brewfile" ]; then
-    echo "Updating homebrew bundle"
-    brew bundle --global
-  fi
-
 
 elif command -v apt >/dev/null 2>&1; then
   # Debian/Ubuntu/Pop!_OS workstation
@@ -33,6 +31,12 @@ elif command -v apt >/dev/null 2>&1; then
   ~/.local/bin/ansible-playbook local.yml -K
 else
   echo "bootstrap: no apt found; skipping the Linux workstation playbook (install tooling manually)"
+fi
+
+# Per-machine Brewfile (~/.Brewfile is a yadm alternate)
+if command -v brew >/dev/null 2>&1 && [ -f "$HOME/.Brewfile" ]; then
+  echo "Updating homebrew bundle"
+  brew bundle --global
 fi
 
 mkdir -p ~/projects/personal/

@@ -1,0 +1,13 @@
+# Dump what is installed into this machine's Brewfile. ~/.Brewfile is a yadm
+# alternate (a symlink), so write to the real file it points at; review with `yadm diff`.
+brewdump() {
+  local link=~/.Brewfile target
+  if [[ ! -L $link ]]; then
+    echo "brewdump: $link is not a yadm alternate; add a .Brewfile##<selector> file and run 'yadm alt'" >&2
+    return 1
+  fi
+  target=${link:A}
+  brew bundle dump --force --file="$target" --formula --cask --tap --no-describe --no-restart \
+    && echo "brewdump: wrote $target" \
+    && yadm diff --stat -- "${target#$HOME/}"
+}
