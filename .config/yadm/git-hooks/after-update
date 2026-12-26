@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Shared by post-merge, post-rewrite and post-checkout: refresh generated/derived
+# files after the work tree changes, however the pull was started (yadm or lazygit).
+set -uo pipefail
+
+home="${HOME}"
+command -v yadm >/dev/null && yadm alt >/dev/null 2>&1 || true
+
+# Work machines: the decrypted private config is the opencode config.
+oc="$home/.config/opencode"
+if [[ $(yadm config local.class 2>/dev/null) == work && -f $oc/opencode.work.json ]]; then
+    ln -sf opencode.work.json "$oc/opencode.json"
+fi
+[[ ! -f $home/.config/herdr/restore-plugins.sh ]] || bash "$home/.config/herdr/restore-plugins.sh" || true
+
+if yadm diff --name-only ORIG_HEAD HEAD -- .local/share/yadm/archive 2>/dev/null | grep -q .; then
+    echo 'The encrypted yadm archive changed. Run `yadm decrypt` (then ~/.config/yadm/git-hooks/after-update) to refresh private files.' >&2
+fi
+exit 0

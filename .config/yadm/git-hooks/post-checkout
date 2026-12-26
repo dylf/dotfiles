@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# $3 is 1 for branch checkouts; skip file checkouts (e.g. `yadm checkout HEAD -- file`).
+[[ ${3:-0} == 1 ]] || exit 0
+exec "$(dirname "$0")/after-update"

@@ -1,3 +1,11 @@
+# Git hooks live in the repo so lazygit and `yadm` behave the same.
+yadm gitconfig core.hooksPath '~/.config/yadm/git-hooks'
+
+# Public half of the dotfiles key lets this machine encrypt private files.
+if [ -f "$HOME/.config/yadm/dotfiles-public.asc" ] && command -v gpg >/dev/null 2>&1; then
+  gpg --import "$HOME/.config/yadm/dotfiles-public.asc" 2>/dev/null || true
+fi
+
 system_type=$(uname -s)
 
 if [ "$system_type" = "Darwin" ]; then
@@ -14,8 +22,8 @@ if [ "$system_type" = "Darwin" ]; then
   fi
 
 
-else
-  # Should this be even more specific?
+elif command -v apt >/dev/null 2>&1; then
+  # Debian/Ubuntu/Pop!_OS workstation
   sh -c "$(curl -fsSL https://starship.rs/install.sh)"
   sudo apt install python3-pip
   pip install --user ansible
@@ -23,9 +31,13 @@ else
   cd ~/projects/personal/workstation-playbook
   ~/.local/bin/ansible-galaxy install -r requirements.yml
   ~/.local/bin/ansible-playbook local.yml -K
+else
+  echo "bootstrap: no apt found; skipping the Linux workstation playbook (install tooling manually)"
 fi
 
 mkdir -p ~/projects/personal/
 mkdir -p ~/projects/work/
 
-git clone git@github.com:dylf/nvim-config.git ~/.config/nvim
+[ -d "$HOME/.config/nvim/.git" ] || git clone git@github.com:dylf/nvim-config.git ~/.config/nvim
+
+"$HOME/.config/yadm/git-hooks/after-update"

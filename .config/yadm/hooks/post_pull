@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-[[ ${YADM_HOOK_EXIT:-1} == 0 ]] || exit 0
-
-restore="${YADM_HOOK_WORK:-$HOME}/.config/herdr/restore-plugins.sh"
-[[ -f $restore ]] || exit 0
-exec bash "$restore"

@@ -11,3 +11,9 @@ opencode.json
 #AGENTS.md
 
 **/.claude/settings.local.json
+
+.config/opencode/opencode.json
+.config/opencode/opencode.work.json
+.config/opencode/AGENTS.work.md
+.config/opencode/AGENTS.local.md
+.config/yadm/config

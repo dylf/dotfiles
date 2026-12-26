@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Recreate the installed navigation plugin and its machine-local registry.
-# Called by yadm's post_pull hook; can also be run manually with bash.
+# Called by ~/.config/yadm/git-hooks/after-update; can also be run manually with bash.
 set -euo pipefail
 
 for dependency in herdr jq; do

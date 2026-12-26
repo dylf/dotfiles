@@ -37,6 +37,129 @@ inital clone run the following:
 yadm submodule update --init --recursive
 ```
 
+### Per-machine setup
+
+After cloning, every machine needs these. Only the first two are always required.
+
+1. **Enable the git hooks** (they make lazygit behave like `yadm`):
+   ```
+   yadm gitconfig core.hooksPath '~/.config/yadm/git-hooks'
+   ```
+2. **Pick the right alternates.** Set the class if the machine has one (see below),
+   then link the files:
+   ```
+   yadm config local.class personal      # or: work. Skip on machines picked by hostname.
+   yadm alt
+   ```
+3. **Secrets.** Create `~/.config/zsh/includes/secrets.zsh` (not tracked) with the
+   environment variables that machine's configs use (listed under OpenCode below).
+4. **Private files** (only if this machine needs them, see "Private work config"):
+   `yadm decrypt` with the secret key imported.
+
+| Machine | Class / selector | Hooks | Needs the secret key / `yadm decrypt` |
+|---|---|---|---|
+| WSL workstation | picked by hostname `workstation-win` | yes | no |
+| Personal Mac | `local.class personal` | yes | no |
+| Work Mac | `local.class work` | yes | yes (work OpenCode config) |
+| Omarchy (planned) | add a hostname or class file | yes | no |
+
+`yadm bootstrap` installs tooling and also sets the hooks path, but it is heavy;
+step 1 on its own is enough for a quick setup. `jq` is needed by the herdr plugin restore.
+
+## Machines and classes
+
+Where machines differ, each kind gets its own file, picked by yadm's `##` alternates.
+
+Tell yadm what kind of machine this is (once per machine):
+```
+yadm config local.class personal   # or: work
+```
+
+### OpenCode
+
+There is no shared OpenCode config. Each kind of machine has its own complete
+`~/.config/opencode/opencode.json`, chosen by yadm alternate. They are allowed to
+drift; copy changes between them by hand when you want them to match.
+
+| File | Machine |
+|---|---|
+| `opencode.json##h.workstation-win` | WSL workstation |
+| `opencode.json##c.personal,os.Darwin` | personal Mac |
+| `opencode.work.json` (encrypted, see below) | work Mac |
+
+A new machine kind gets its own file: copy the closest one to
+`opencode.json##<selector>`. Selector precedence is hostname (`h.`), then class
+(`c.`), then OS (`os.`). Check which was linked with
+`ls -l ~/.config/opencode/opencode.json`.
+
+Secrets never go in these files. Reference environment variables (`{env:NAME}`)
+and define them in `~/.config/zsh/includes/secrets.zsh`, which is not tracked.
+Variables currently used: `GITHUB_MCP_TOKEN`, `HA_MCP_URL` (personal),
+`FIGMA_MCP_CLIENT_SECRET`, `HASBRO_PULSE_BASIC_AUTH` and `DDB_MARKETPLACE_BASIC_AUTH`
+(work). Restart the service after changing them: `opencode service restart`.
+
+## Git hooks (yadm and lazygit)
+
+Hooks live in `~/.config/yadm/git-hooks/` and are enabled with
+`core.hooksPath` (set by `yadm bootstrap`, or run
+`yadm gitconfig core.hooksPath '~/.config/yadm/git-hooks'`). Unlike yadm's own
+`hooks/` directory these also run when committing or pulling from lazygit (`ly`).
+
+- `pre-commit` blocks plaintext private files and re-encrypts the archive when they change.
+- `post-merge` / `post-rewrite` / `post-checkout` run `yadm alt`, link the work
+  config on work machines, run the herdr plugin restore, and remind you if the
+  encrypted archive changed.
+
+## Private work config
+
+**Optional.** Only the machines that use this config need to decrypt it. Everything else
+in this repo works without gpg, and on other machines the encrypted archive is just a
+file that is never unpacked.
+
+Employer-specific config is committed **encrypted** because this repo is public.
+`~/.config/yadm/encrypt` lists the files (currently `opencode/opencode.work.json`,
+the work Mac's whole OpenCode config, and `opencode/AGENTS.work.md`, which it loads via
+`instructions`); they are packed
+into `.local/share/yadm/archive` with gpg using a key, not a passphrase, so
+committing from lazygit never needs a prompt.
+
+### One-time: create the key
+Run the helper on one machine. It generates a passphrase-protected key, writes the
+public half to `~/.config/yadm/dotfiles-public.asc`, backs the secret key,
+revocation certificate and passphrase up to Bitwarden (needs the `bw` CLI and
+`jq`), and sets `yadm.gpg-recipient`:
+```
+~/scripts/yadm-key-setup          # or --skip-bw to back it up yourself
+yadm add .config/yadm/dotfiles-public.asc
+yadm encrypt && yadm add .local/share/yadm/archive
+```
+Public keys are safe to publish; committing it lets any machine encrypt.
+
+### Which machines need what
+
+- **Machines that never touch the private files** (WSL, personal Mac): nothing.
+  No gpg, no key, no `yadm.gpg-recipient`. The `pre-commit` hook finds none of the
+  listed files and does nothing, and pulls just carry the archive along.
+- **A machine that edits and commits private files** (the work Mac): needs `gpg`,
+  the public key (imported by `yadm bootstrap`, or `gpg --import ~/.config/yadm/dotfiles-public.asc`),
+  and `yadm config yadm.gpg-recipient <fingerprint>` so the hook encrypts on commit.
+  The fingerprint is printed by `scripts/yadm-key-setup` and stored in Bitwarden.
+- **A machine that must read them** (a new or reinstalled work Mac): also needs the
+  secret key from Bitwarden:
+  ```
+  bw get notes "dotfiles yadm gpg key" > /tmp/k.asc   # keep only the key block, or paste it
+  gpg --import /tmp/k.asc && rm /tmp/k.asc
+  yadm decrypt                               # unpack private files
+  ~/.config/yadm/git-hooks/after-update      # links opencode.work.json as opencode.json
+  ```
+
+On macOS, `brew install gnupg pinentry-mac` and set
+`pinentry-program $(brew --prefix)/bin/pinentry-mac` in `~/.gnupg/gpg-agent.conf`
+so the passphrase prompt is a GUI dialog and gets cached.
+
+Do not run `yadm decrypt` if you have unencrypted local edits to those files;
+it overwrites them. Edit, commit (which re-encrypts), then decrypt elsewhere.
+
 ## Useful things I may do
 
 Sometimes you just need your `.vimrc` on the machine you're on.

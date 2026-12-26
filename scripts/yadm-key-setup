@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# One-time setup of the gpg key that encrypts private dotfiles (see README, "Private work config").
+#  - generates a passphrase-protected key
+#  - writes the public half to .config/yadm/dotfiles-public.asc (safe to commit)
+#  - backs up the secret key, revocation certificate and passphrase to Bitwarden
+#  - points yadm at the key (yadm.gpg-recipient)
+# Run it yourself in a terminal; nothing is printed or logged. Use --skip-bw to skip Bitwarden.
+set -euo pipefail
+
+skip_bw=false
+[[ ${1:-} != --skip-bw ]] || skip_bw=true
+
+uid='dotfiles (yadm)'
+item_name='dotfiles yadm gpg key'
+pub_out="${YADM_KEY_PUBLIC_OUT:-$HOME/.config/yadm/dotfiles-public.asc}"
+
+command -v gpg >/dev/null || { echo 'gpg is required' >&2; exit 1; }
+if ! $skip_bw; then
+    command -v bw >/dev/null || { echo 'bw (Bitwarden CLI) is required, or pass --skip-bw' >&2; exit 1; }
+    command -v jq >/dev/null || { echo 'jq is required' >&2; exit 1; }
+fi
+if gpg --list-keys "$uid" >/dev/null 2>&1; then
+    echo "A key named '$uid' already exists in this keyring; refusing to create another." >&2
+    exit 1
+fi
+
+read -rsp 'New key passphrase: ' pass; echo >&2
+read -rsp 'Repeat passphrase: ' again; echo >&2
+[[ -n $pass && $pass == "$again" ]] || { echo 'Passphrases are empty or do not match.' >&2; exit 1; }
+unset again
+
+gpgp() { printf '%s' "$pass" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 "$@"; }
+
+gpgp --quick-generate-key "$uid" default default 0 2>/dev/null
+fpr=$(gpg --list-keys --with-colons "$uid" | awk -F: '/^fpr/{print $10; exit}')
+[[ -n $fpr ]] || { echo 'Key generation failed.' >&2; exit 1; }
+
+mkdir -p "$(dirname "$pub_out")"
+gpg --armor --export "$fpr" > "$pub_out"
+secret=$(gpgp --armor --export-secret-keys "$fpr")
+revoke_file="${GNUPGHOME:-$HOME/.gnupg}/openpgp-revocs.d/$fpr.rev"
+revoke=$(cat "$revoke_file" 2>/dev/null || true)
+
+if $skip_bw; then
+    echo 'Skipped Bitwarden. Back up the secret key and passphrase yourself:' >&2
+    echo "  gpg --armor --export-secret-keys $fpr" >&2
+else
+    status=$(bw status | jq -r .status)
+    [[ $status != unauthenticated ]] || bw login
+    export BW_SESSION
+    BW_SESSION=$(bw unlock --raw)
+    bw sync >/dev/null
+    notes=$(printf 'Fingerprint: %s\n\nRestore: gpg --import <this key>; then `yadm decrypt`.\n\n%s\n\n%s\n' "$fpr" "$secret" "$revoke")
+    PASS="$pass" jq -n --arg name "$item_name" --arg user "$fpr" --arg notes "$notes" \
+        '{type:1, name:$name, notes:$notes, login:{username:$user, password:env.PASS}}' \
+        | bw encode | bw create item >/dev/null
+    bw get notes "$item_name" | grep -q 'BEGIN PGP PRIVATE KEY BLOCK' \
+        || { echo 'Bitwarden backup could not be verified; do NOT rely on it.' >&2; exit 1; }
+    echo "Backed up to Bitwarden item '$item_name'." >&2
+fi
+unset pass secret revoke
+
+yadm config yadm.gpg-recipient "$fpr"
+cat >&2 <<MSG
+
+Key $fpr created.
+  Public key:  $pub_out  (commit this)
+  yadm.gpg-recipient is set on this machine.
+Next: yadm add "${pub_out#"$HOME"/}" && yadm encrypt && yadm add .local/share/yadm/archive
+On other machines: yadm config yadm.gpg-recipient $fpr
+MSG

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Runs for both `yadm commit` and lazygit (core.hooksPath), unlike yadm's own hooks.
+#  1. Refuses to commit anything listed in ~/.config/yadm/encrypt in plaintext.
+#  2. Re-encrypts the archive when a listed file changed, and stages it.
+set -euo pipefail
+
+list="$HOME/.config/yadm/encrypt"
+archive=".local/share/yadm/archive"
+[[ -f $list ]] || exit 0
+
+patterns=()
+while IFS= read -r line; do
+    [[ -n $line && $line != \#* ]] && patterns+=("$line")
+done < "$list"
+((${#patterns[@]})) || exit 0
+
+while IFS= read -r staged; do
+    for pat in "${patterns[@]}"; do
+        # shellcheck disable=SC2053
+        if [[ $staged == $pat ]]; then
+            printf 'pre-commit: %s is listed in %s and must not be committed in plaintext.\n' "$staged" "$list" >&2
+            printf '            Unstage it (yadm reset -- %q); it is stored via `yadm encrypt`.\n' "$staged" >&2
+            exit 1
+        fi
+    done
+done < <(yadm diff --cached --name-only --diff-filter=ACMR)
+
+shopt -s nullglob
+stale=false
+for pat in "${patterns[@]}"; do
+    for f in "$HOME"/$pat; do
+        if [[ ! -f $HOME/$archive || $f -nt $HOME/$archive ]]; then
+            stale=true
+        fi
+    done
+done
+$stale || exit 0
+
+recipient=$(yadm config yadm.gpg-recipient 2>/dev/null || true)
+if [[ -z $recipient ]]; then
+    echo 'pre-commit: private files changed but yadm.gpg-recipient is not set; archive NOT updated.' >&2
+    echo '            See README ("Private work config").' >&2
+    exit 0
+fi
+
+# gpg must not prompt: that would hang inside lazygit's TUI.
+if ! yadm encrypt >/dev/null 2>&1; then
+    echo 'pre-commit: `yadm encrypt` failed (is the public key imported?); archive NOT updated.' >&2
+    exit 1
+fi
+yadm add -f -- "$archive"
+echo 'pre-commit: re-encrypted private files into the yadm archive.' >&2
