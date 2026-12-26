@@ -1,0 +1,189 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": true,
+  "model": "github-copilot/gpt-5.4",
+  "enabled_providers": [
+    "ollama",
+    "opencode",
+    "openai",
+    "github-copilot"
+  ],
+  "permission": {
+    "external_directory": {
+      "~/projects/work/**": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/**": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/rpg": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/rpg/**": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/Curse-of-Strahd-Reloaded": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/Curse-of-Strahd-Reloaded/**": "allow",
+      "/mnt/d/Recordings/ttrpg": "allow",
+      "/mnt/d/Recordings/ttrpg/**": "allow",
+      "/mnt/z/ttrpg": "allow",
+      "/mnt/z/ttrpg/**": "allow",
+      "/mnt/z/ttrpg/Audio": "allow",
+      "/mnt/z/ttrpg/Audio/**": "allow",
+      "~/notes/personal-vault/**": "allow"
+    },
+    "read": {
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/**": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/rpg": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/rpg/**": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/Curse-of-Strahd-Reloaded": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/Curse-of-Strahd-Reloaded/**": "allow",
+      "/mnt/d/Recordings/ttrpg": "allow",
+      "/mnt/d/Recordings/ttrpg/**": "allow",
+      "/mnt/z/ttrpg": "allow",
+      "/mnt/z/ttrpg/**": "allow",
+      "/mnt/z/ttrpg/Audio": "allow",
+      "/mnt/z/ttrpg/Audio/**": "allow"
+    },
+    "glob": {
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/**": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/rpg": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/Curse-of-Strahd-Reloaded": "allow",
+      "/mnt/d/Recordings/ttrpg": "allow",
+      "/mnt/z/ttrpg": "allow",
+      "/mnt/z/ttrpg/**": "allow",
+      "/mnt/z/ttrpg/Audio": "allow"
+    },
+    "grep": {
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/**": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/rpg": "allow",
+      "/mnt/c/Users/dylan/OneDrive/Documents/notes/Curse-of-Strahd-Reloaded": "allow",
+      "/mnt/d/Recordings/ttrpg": "allow",
+      "/mnt/z/ttrpg": "allow",
+      "/mnt/z/ttrpg/**": "allow",
+      "/mnt/z/ttrpg/Audio": "allow"
+    }
+  },
+  "mcp": {
+    "chrome-devtools": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ],
+      "enabled": true
+    },
+    "github": {
+      "type": "remote",
+      "headers": {
+        "Authorization": "Bearer {env:GITHUB_MCP_TOKEN}"
+      },
+      "url": "https://api.githubcopilot.com/mcp/",
+      "enabled": true
+    },
+    "playwriter": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "playwriter@latest"
+      ],
+      "enabled": true,
+      "env": {
+        "PLAYWRITER_DIRECT": "1"
+      }
+    },
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "enabled": true
+    },
+    "blender": {
+      "type": "local",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/c",
+        "C:\\Users\\dylan\\AppData\\Roaming\\Python\\Python311\\Scripts\\blender-mcp.exe"
+      ],
+      "enabled": true,
+      "env": {
+        "BLENDER_MCP_HOST": "127.0.0.1",
+        "BLENDER_MCP_PORT": "9876"
+      }
+    },
+    "grafana": {
+      "type": "local",
+      "command": [
+        "sh",
+        "-c",
+        ". /home/dylf/.config/opencode/grafana-mcp.env && /home/linuxbrew/.linuxbrew/bin/mcp-grafana"
+      ],
+      "enabled": true
+    },
+    "proxmox-mcp-plus": {
+      "type": "local",
+      "command": [
+        "sh",
+        "-c",
+        "PROXMOX_MCP_CONFIG=/home/dylf/.config/opencode/proxmox-config/config.json /home/dylf/.config/opencode/.venvs/proxmox-mcp-plus/bin/proxmox-mcp-plus"
+      ],
+      "enabled": true
+    },
+    "homeassistant": {
+      "type": "remote",
+      "url": "{env:HA_MCP_URL}"
+    }
+  },
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama",
+      "options": {
+        "baseURL": "http://127.0.0.1:11434/v1"
+      },
+      "models": {
+        "qwen3.5:9b-32k": {
+          "name": "Qwen 3.5 9B Local 32K",
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          }
+        },
+        "gemma3:12b-32k": {
+          "name": "Gemma 3 12B Local 32K",
+          "tool_call": false,
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        },
+        "deepseek-r1:14b-16k": {
+          "name": "DeepSeek R1 14B Local 16K",
+          "limit": {
+            "context": 16384,
+            "output": 4096
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "transcript-scribe": {
+      "description": "Summarizes pasted or attached TTRPG transcripts without using tools.",
+      "mode": "all",
+      "model": "ollama/gemma3:12b-32k",
+      "tools": {
+        "*": false
+      }
+    }
+  },
+  "server": {
+    "port": 4096,
+    "hostname": "0.0.0.0"
+  },
+  "instructions": [
+    "~/.config/opencode/AGENTS.local.md"
+  ]
+}
