@@ -1,0 +1,107 @@
+onboarding = false
+
+[terminal]
+default_shell = "/bin/zsh"
+shell_mode = "login"
+new_cwd = "follow"
+
+[theme]
+name = "terminal"
+
+[ui]
+# Use Herdr's default layout; only customize creation prompts and window title.
+prompt_new_tab_name = false
+prompt_new_workspace_name = true
+window_title = "{workspace}: {tab} — {terminal_title}"
+
+[ui.sound]
+enabled = true
+path = "sounds/mgs-alert.mp3"
+done_path = "sounds/mgs-alert.mp3"
+request_path = "sounds/codec.mp3"
+
+[ui.sound.agents]
+claude = "on"
+open_code = "on"
+
+[advanced]
+# Bytes per pane, rather than tmux's line-based history-limit.
+scrollback_limit_bytes = 100000000
+
+[session]
+resume_agents_on_restore = true
+
+[keys]
+prefix = "ctrl+a"
+new_tab = "prefix+c"
+next_tab = "prefix+n"
+previous_tab = "prefix+p"
+rename_tab = "prefix+comma"
+switch_tab = "prefix+1..9"
+new_workspace = "prefix+shift+s"
+previous_workspace = ["prefix+shift+p", "prefix+("]
+next_workspace = ["prefix+shift+n", "prefix+)"]
+previous_agent = "prefix+shift+a"
+next_agent = "prefix+a"
+rename_pane = "prefix+shift+e"
+focus_pane_left = "prefix+h"
+focus_pane_down = "prefix+j"
+focus_pane_up = "prefix+k"
+focus_pane_right = "prefix+l"
+split_vertical = ['prefix+\', "prefix+|"]
+split_horizontal = "prefix+minus"
+zoom = "prefix+m"
+close_pane = "prefix+x"
+copy_mode = "prefix+["
+detach = "prefix+d"
+reload_config = "prefix+r"
+resize_mode = "prefix+shift+r"
+toggle_sidebar = "prefix+b"
+goto = "prefix+g"
+last_pane = 'ctrl+\'
+
+[[keys.command]]
+key = "prefix+ctrl+f"
+type = "popup"
+command = '"$HOME/.local/bin/herdr-sessionizer"'
+description = "Find or switch project"
+width = "90%"
+height = "80%"
+
+[[keys.command]]
+key = "prefix+shift+o"
+type = "shell"
+command = '"$HOME/.local/bin/herdr-sessionizer" -s 0'
+description = "Create or focus OpenCode slot 0"
+
+[[keys.command]]
+key = "prefix+shift+c"
+type = "shell"
+command = '"$HOME/.local/bin/herdr-sessionizer" -s claude'
+description = "Create or focus Claude Code"
+
+[[keys.command]]
+key = "prefix+ctrl+l"
+type = "shell"
+command = '"$HERDR_BIN_PATH" pane send-keys "$HERDR_ACTIVE_PANE_ID" ctrl+l'
+description = "Send clear-screen to the application"
+
+[[keys.command]]
+key = "ctrl+h"
+type = "plugin_action"
+command = "vim-herdr-navigation.left"
+
+[[keys.command]]
+key = "ctrl+j"
+type = "plugin_action"
+command = "vim-herdr-navigation.down"
+
+[[keys.command]]
+key = "ctrl+k"
+type = "plugin_action"
+command = "vim-herdr-navigation.up"
+
+[[keys.command]]
+key = "ctrl+l"
+type = "plugin_action"
+command = "vim-herdr-navigation.right"

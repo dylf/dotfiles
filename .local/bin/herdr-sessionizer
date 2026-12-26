@@ -1,0 +1,273 @@
+#!/usr/bin/env bash
+# tmux-sessionizer's project/slot interface, backed by Herdr workspaces.
+# Requires bash 3.2+, fzf, jq, and the system nc (Unix socket support).
+set -euo pipefail
+
+config="${XDG_CONFIG_HOME:-$HOME/.config}/herdr/sessionizer.conf"
+session="" selected="" slot="" mode=tab no_attach=false list=false
+owns_lock=false
+usage() {
+    printf '%s\n' 'Usage: herdr-sessionizer [DIRECTORY] [-s SLOT [--vsplit|--hsplit]]' \
+        '  Slots: 0..3 = OpenCode, claude (or 4) = Claude Code' \
+        '  --session NAME   Select a named Herdr server' \
+        '  --config FILE    Use another Bash configuration' \
+        '  --no-attach      Create/focus without attaching a client' \
+        '  --list           Print discovered directories without starting Herdr'
+}
+die() { printf 'herdr-sessionizer: %s\n' "$*" >&2; exit 1; }
+while (($#)); do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        -s|--slot|--session-command) [[ $# -ge 2 ]] || die 'Missing slot'; slot=$2; shift ;;
+        --session) [[ $# -ge 2 ]] || die 'Missing session'; session=$2; shift ;;
+        --config) [[ $# -ge 2 ]] || die 'Missing config'; config=$2; shift ;;
+        --vsplit|--hsplit) [[ $mode == tab ]] || die 'Choose one split direction'; mode=${1#--} ;;
+        --no-attach) no_attach=true ;;
+        --list) list=true ;;
+        --*) die "Unknown option: $1" ;;
+        *) [[ -z $selected ]] || die 'Choose one directory'; selected=$1 ;;
+    esac
+    shift
+done
+[[ $mode == tab || -n $slot ]] || die 'Split flags require -s'
+[[ -z $selected || -z $slot ]] || die 'Choose a directory or slot, not both'
+[[ -f $config ]] || die "Missing config: $config"
+# This is a user-owned shell config, like tmux-sessionizer.conf.
+source "$config"
+[[ $slot != claude ]] || slot=4
+if [[ -n $slot ]]; then
+    [[ $slot =~ ^[0-9]+$ ]] || die "Unknown slot: $slot"
+    slot=$((10#$slot))
+    ((slot < ${#HS_SESSION_COMMANDS[@]})) || die "Unknown slot: $slot"
+fi
+
+herdr_bin="${HERDR_BIN_PATH:-$(command -v herdr || true)}"
+[[ -n $herdr_bin ]] || die 'herdr is not installed'
+command -v jq >/dev/null || die 'jq is not installed'
+herdr_cmd=("$herdr_bin")
+inside=false
+[[ -z ${HERDR_ENV:-}${HERDR_SOCKET_PATH:-} ]] || inside=true
+if [[ -n $session ]]; then
+    herdr_cmd+=(--session "$session")
+    unset HERDR_SOCKET_PATH HERDR_ENV HERDR_PANE_ID HERDR_WORKSPACE_ID HERDR_TAB_ID
+    unset HERDR_ACTIVE_PANE_ID HERDR_ACTIVE_WORKSPACE_ID HERDR_ACTIVE_TAB_ID HERDR_ACTIVE_PANE_CWD
+    inside=false
+fi
+herdr_config="${HERDR_CONFIG_PATH:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr/config.toml}"
+herdr_home=${herdr_config%/*}
+socket_path="${HERDR_SOCKET_PATH:-$herdr_home/herdr.sock}"
+[[ -z $session || $session == default ]] || socket_path="$herdr_home/sessions/$session/herdr.sock"
+
+canonical() { (cd -P -- "${1/#\~/$HOME}" && pwd -P); }
+find_dirs() {
+    local root
+    for root in "${HS_SEARCH_PATHS[@]}"; do
+        root=${root/#\~/$HOME}
+        [[ -d $root ]] || continue
+        root=$(canonical "$root")
+        find "$root" -mindepth 1 -maxdepth "${HS_MAX_DEPTH:-1}" \
+            -path '*/.git' -prune -o -type d -print
+    done | sort -u
+}
+if $list; then find_dirs; exit 0; fi
+
+api() {
+    local result
+    result=$("${herdr_cmd[@]}" "$@") || return
+    if [[ -n $result ]]; then
+        jq -ce 'if .error then error(.error.message) else (.result // .) end' <<< "$result"
+    else
+        printf '{}\n'
+    fi
+}
+ensure_server() {
+    if api workspace list >/dev/null 2>&1; then return; fi
+    $inside && die 'The calling Herdr server is unavailable'
+    # Avoid starting another server when an existing one has an API error.
+    if "${herdr_cmd[@]}" session list --json | jq -e --arg name "${session:-default}" \
+        '.sessions[] | select(.name == $name and .running)' >/dev/null; then
+        die 'Herdr is running but its API is unavailable; inspect herdr status'
+    fi
+    nohup "${herdr_cmd[@]}" server </dev/null >/dev/null 2>&1 &
+    local attempt
+    for attempt in {1..100}; do
+        if api workspace list >/dev/null 2>&1; then return; fi
+        sleep 0.1
+    done
+    die 'Herdr did not start; inspect herdr-server.log'
+}
+ensure_server
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-sessionizer"
+mkdir -p "$state_dir"
+identity=$(printf '%s' "$socket_path" | shasum -a 256 | cut -c1-20)
+state_file="$state_dir/$identity.json"
+lock_dir="$state_dir/$identity.lock.d"
+state='{"projects":{},"slots":{}}'
+unlock() {
+    if $owns_lock; then
+        rm -f "$lock_dir/pid"
+        rmdir "$lock_dir"
+        owns_lock=false
+    fi
+}
+trap unlock EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+lock() {
+    local deadline=$((SECONDS + 45)) pid
+    until mkdir "$lock_dir" 2>/dev/null; do
+        if [[ -f $lock_dir/pid ]]; then
+            read -r pid < "$lock_dir/pid" || pid=''
+            if [[ $pid =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
+                rm -f "$lock_dir/pid"
+                rmdir "$lock_dir" 2>/dev/null || true
+                continue
+            fi
+        fi
+        ((SECONDS < deadline)) || die 'Another sessionizer operation is still running'
+        sleep 0.1
+    done
+    owns_lock=true
+    printf '%s\n' "$$" > "$lock_dir/pid"
+    [[ ! -f $state_file ]] || state=$(jq -ce . "$state_file")
+}
+save() {
+    local temporary
+    temporary=$(mktemp "$state_file.XXXXXX")
+    printf '%s\n' "$state" > "$temporary"
+    mv -f "$temporary" "$state_file"
+}
+refresh() {
+    snapshot=$(api api snapshot | jq -c .snapshot)
+    state=$(jq -c --argjson live "$snapshot" '
+        .projects |= with_entries(select(.key as $id | any($live.workspaces[]; .workspace_id == $id))) |
+        .slots |= with_entries(select(.value as $slot | any($live.panes[];
+            .pane_id == $slot.pane_id and .workspace_id == $slot.workspace_id and .label == $slot.label))) |
+        reduce $live.panes[] as $pane (.;
+            if .projects[$pane.workspace_id] == null and $pane.cwd != null
+            then .projects[$pane.workspace_id] = $pane.cwd else . end)
+    ' <<< "$state")
+}
+focus_pane() {
+    # Herdr's CLI exposes directional focus; exact focus is in its socket API.
+    # read consumes one response immediately; nc's timeout cleans up the connection.
+    local response
+    IFS= read -r response < <(
+        jq -cn --arg pane "$1" '{id:"sessionizer:focus",method:"pane.focus",params:{pane_id:$pane}}' |
+            nc -U -w 2 "$socket_path"
+    ) || die 'No response to pane.focus'
+    jq -e 'if .error then error(.error.message) else true end' <<< "$response" >/dev/null
+}
+idle_shell() {
+    api pane process-info --pane "$1" | jq -e '
+        .process_info | .shell_pid as $shell | .foreground_processes |
+        length > 0 and all(.[]; .pid == $shell and .name == "zsh" and (.argv | index("-c") | not))
+    ' >/dev/null
+}
+ready() {
+    local deadline=$((SECONDS + 30))
+    until api pane get "$1" | jq -e '.pane.tokens.sessionizer_ready == "1"' >/dev/null && idle_shell "$1"; do
+        ((SECONDS < deadline)) || die 'Zsh did not reach its prompt within 30s; inspect the new pane'
+        sleep 0.1
+    done
+}
+
+if [[ -z $slot ]]; then
+    kind=directory
+    if [[ -z $selected ]]; then
+        command -v fzf >/dev/null || die 'fzf is not installed'
+        lock; refresh; save; unlock
+        current="${HERDR_ACTIVE_WORKSPACE_ID:-${HERDR_WORKSPACE_ID:-}}"
+        # The global fzf preview expects raw paths, so use a small dedicated picker.
+        # Keep shell/editor Ctrl+F untouched outside this ZLE widget / popup.
+        choice=$({
+            jq -r --arg current "$current" --argjson state "$state" '
+                .workspaces[] | select(.workspace_id != $current) |
+                [.workspace_id, ("[HERDR] " + .label + "  " + ($state.projects[.workspace_id] // ""))] | @tsv
+            ' <<< "$snapshot"
+            find_dirs | jq -Rr --argjson state "$state" '
+                . as $path | select($state.projects | any(.[]; . == $path) | not) |
+                "directory\t" + $path
+            '
+        } | FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --no-multi --delimiter=$'\t' \
+            --with-nth=2.. --layout=reverse --border --height=80% --prompt='project > ') || exit 0
+        [[ -n $choice ]] || exit 0
+        kind=${choice%%$'\t'*}
+        selected=${choice#*$'\t'}
+    fi
+    lock; refresh
+    if [[ $kind != directory ]]; then
+        wid=$kind
+        api workspace focus "$wid" >/dev/null
+    else
+        root=$(canonical "$selected") || die "Not a directory: $selected"
+        wid=$(jq -r --arg root "$root" '.projects | to_entries | map(select(.value == $root)) | .[0].key // empty' <<< "$state")
+        if [[ -z $wid ]]; then
+            label=${root##*/}; label=${label//./_}
+            result=$(api workspace create --cwd "$root" --label "${label:-root}" --focus)
+            wid=$(jq -r .workspace.workspace_id <<< "$result")
+            state=$(jq -c --arg id "$wid" --arg root "$root" '.projects[$id] = $root' <<< "$state")
+        else
+            api workspace focus "$wid" >/dev/null
+        fi
+    fi
+    save; unlock
+    result_id=$wid
+else
+    lock; refresh
+    caller="${HERDR_ACTIVE_PANE_ID:-${HERDR_PANE_ID:-}}"
+    if [[ -n $caller ]]; then
+        # Resolve launch-time aliases after a pane has moved to another workspace.
+        pane=$(api pane current --pane "$caller" | jq -c .pane)
+        caller=$(jq -r .pane_id <<< "$pane")
+        wid=$(jq -r .workspace_id <<< "$pane")
+    else
+        wid=$(jq -r '.focused_workspace_id // empty' <<< "$snapshot")
+        caller=$(jq -r '.focused_pane_id // empty' <<< "$snapshot")
+    fi
+    [[ -n $wid ]] || die 'Open a project with herdr-sessionizer before opening an agent slot'
+    key="$wid:$slot:$mode"
+    label="${HS_SESSION_LABELS[$slot]}"
+    [[ $mode == tab ]] || label="$label-$mode"
+    entry=$(jq -c --arg key "$key" '.slots[$key] // {}' <<< "$state")
+    pane_id=$(jq -r '.pane_id // empty' <<< "$entry")
+    launch=true
+    if [[ -n $pane_id ]]; then
+        focus_pane "$pane_id"
+        if jq -e '.started == true' <<< "$entry" >/dev/null; then
+            started_at=$(jq -r '.started_at // 0' <<< "$entry")
+            # A quick repeat must not type twice while the first command is queued.
+            if (( $(date +%s) - started_at < 3 )) || ! idle_shell "$pane_id"; then launch=false; fi
+        fi
+    else
+        if [[ $mode == tab ]]; then
+            cwd=$(jq -r --arg wid "$wid" '.projects[$wid]' <<< "$state")
+            result=$(api tab create --workspace "$wid" --cwd "$cwd" --label "$label" --focus)
+            pane_id=$(jq -r .root_pane.pane_id <<< "$result")
+        else
+            cwd=$(api pane get "$caller" | jq -r '.pane.foreground_cwd // .pane.cwd')
+            direction=right; [[ $mode != hsplit ]] || direction=down
+            result=$(api pane split "$caller" --direction "$direction" --cwd "$cwd" --focus)
+            pane_id=$(jq -r .pane.pane_id <<< "$result")
+        fi
+        api pane rename "$pane_id" "$label" >/dev/null
+        state=$(jq -c --arg key "$key" --arg pane "$pane_id" --arg wid "$wid" --arg label "$label" \
+            '.slots[$key] = {pane_id:$pane,workspace_id:$wid,label:$label,started:false}' <<< "$state")
+        save
+    fi
+    if $launch; then
+        ready "$pane_id"
+        # The initialized interactive shell supplies direnv/fnm/mise's environment.
+        # Single-quote for zsh without interpreting any command text in this script.
+        command_text=${HS_SESSION_COMMANDS[$slot]}
+        command_text=${command_text//\'/\'\\\'\'}
+        api pane run "$pane_id" "exec /bin/zsh -c '$command_text'" >/dev/null
+        state=$(jq -c --arg key "$key" --argjson now "$(date +%s)" \
+            '.slots[$key] += {started:true,started_at:$now}' <<< "$state")
+    fi
+    save; unlock
+    result_id=$pane_id
+fi
+if $no_attach; then printf '%s\n' "$result_id"; fi
+if ! $inside && ! $no_attach; then exec "${herdr_cmd[@]}"; fi
