@@ -6,7 +6,7 @@ version = 1
 # AeroSpace workspace -> Spaceman workspace (same Option+N key):
 #   T -> 1   terminal / editor (Ghostty, VS Code)
 #   B -> 2   browser (Chrome)
-#   S -> 3   Slack
+#   S -> 3   Slack, Discord, Signal
 #   O -> 4   Outlook
 #   N -> 5   notes (Obsidian)
 #   D -> 6   design (Figma)
@@ -61,6 +61,18 @@ windows = "all"
 
 [[rules]]
 bundle_id = "com.tinyspeck.slackmacgap"
+action = "route"
+workspace = 3
+windows = "all"
+
+[[rules]]
+bundle_id = "com.hnc.Discord"
+action = "route"
+workspace = 3
+windows = "all"
+
+[[rules]]
+bundle_id = "org.whispersystems.signal-desktop"
 action = "route"
 workspace = 3
 windows = "all"
