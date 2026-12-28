@@ -1,8 +1,6 @@
 ZDOTDIR="$HOME/.config/zsh"
+skip_global_compinit=1
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-
-# bun completions
-[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
 # Fix: Docker Desktop WSL creates a broken _docker symlink in vendor-completions
 # when Docker is not running, causing compinit errors on shell startup.
